@@ -89,7 +89,8 @@ def gemini(prompt, models):
     if not key:
         raise RuntimeError("GEMINI_API_KEY 없음 (Actions Secrets에 등록)")
     last = None
-    for model in models:
+    for attempt in range(3):
+     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
         req = urllib.request.Request(url, data=body, headers={
@@ -99,7 +100,9 @@ def gemini(prompt, models):
                 data = json.load(r)
             return data["candidates"][0]["content"]["parts"][0]["text"]
         except Exception as e:
-            last = e; print(f"[gemini] {model} 실패: {e}", file=sys.stderr)
+            last = e; print(f"[gemini] {model} 시도{attempt+1} 실패: {e}", file=sys.stderr)
+     if attempt < 2:
+        import time; time.sleep(20 * (attempt + 1))
     raise last
 
 def create_issue(title, body):
@@ -128,7 +131,11 @@ def main():
     body = "\n".join(lines)
     if not a.dry_run and items:
         prompt = open(cfg["prompt_file"], encoding="utf-8").read() + "\n\n후보:\n" + body
-        body = gemini(prompt, cfg["models"])
+        try:
+            body = gemini(prompt, cfg["models"])
+        except Exception as e:
+            print(f"[gemini] 최종 실패, 원본 목록으로 대체: {e}", file=sys.stderr)
+            body = "Gemini 정리 실패(일시적 오류)로 수집 원본 목록을 그대로 올립니다.\n\n" + body
         # 검증: 출처 URL이 하나라도 남았는지
         if not re.search(r"https?://", body):
             raise RuntimeError("검증 실패: 결과에 출처 URL 없음")
