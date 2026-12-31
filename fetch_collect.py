@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""0원 반복 수집 뼈대: RSS 수집 -> Gemini 무료 API 각색·검증 -> GitHub Issue 저장.
+주제 선정 전 템플릿. config.json의 topic/rss와 prompts/collect_ko.md만 바꾸면 된다.
+쿠팡 직접 크롤링 금지: coupang.com 요청은 코드에서 막는다.
+"""
+import argparse, json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
+from datetime import datetime, timezone, timedelta
+
+KST = timezone(timedelta(hours=9))
+
+def fetch(url):
+    if "coupang.com" in url:
+        raise ValueError("쿠팡 직접 접속 금지: 공개 커뮤니티/RSS만 수집")
+    req = urllib.request.Request(url, headers={"User-Agent": "collect-factory/0.1"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read()
+
+def collect_rss(urls, limit):
+    items = []
+    for url in urls:
+        try:
+            root = ET.fromstring(fetch(url))
+        except Exception as e:
+            print(f"[skip] {url}: {e}", file=sys.stderr); continue
+        for it in root.iter("item"):
+            get = lambda t: (it.findtext(t) or "").strip()
+            if get("title") and get("link"):
+                items.append({"title": get("title"), "link": get("link"),
+                              "date": get("pubDate"), "source": url})
+            if len(items) >= limit: return items
+    return items
+
+def gemini(prompt, models):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY 없음 (Actions Secrets에 등록)")
+    last = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+        req = urllib.request.Request(url, data=body, headers={
+            "Content-Type": "application/json", "x-goog-api-key": key})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.load(r)
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            last = e; print(f"[gemini] {model} 실패: {e}", file=sys.stderr)
+    raise last
+
+def create_issue(title, body):
+    token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        print("[issue] 로컬 실행이라 Issue 생략"); return
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/issues",
+        data=json.dumps({"title": title, "body": body}).encode(),
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        print("[issue]", json.load(r)["html_url"])
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true", help="수집만, Gemini 호출 안 함")
+    ap.add_argument("--no-issue", action="store_true")
+    a = ap.parse_args()
+    cfg = json.load(open("config.json", encoding="utf-8"))
+    items = collect_rss(cfg["rss"], cfg["candidate_limit"])
+    today = datetime.now(KST).strftime("%Y-%m-%d")
+    lines = [f"# [{cfg['topic']}] {today} · 후보 {len(items)}건", ""]
+    for i, it in enumerate(items, 1):
+        lines += [f"## {i}. {it['title']}", f"- 출처: {it['link']}", f"- 날짜: {it['date']}", ""]
+    body = "\n".join(lines)
+    if not a.dry_run and items:
+        prompt = open(cfg["prompt_file"], encoding="utf-8").read() + "\n\n후보:\n" + body
+        body = gemini(prompt, cfg["models"])
+        # 검증: 출처 URL이 하나라도 남았는지
+        if not re.search(r"https?://", body):
+            raise RuntimeError("검증 실패: 결과에 출처 URL 없음")
+    os.makedirs("drafts", exist_ok=True)
+    open(f"drafts/{today}.md", "w", encoding="utf-8").write(body)
+    print(body[:2000])
+    if not a.no_issue:
+        create_issue(f"[{cfg['topic']}] {today} · {len(items)}건", body)
+
+if __name__ == "__main__":
+    main()

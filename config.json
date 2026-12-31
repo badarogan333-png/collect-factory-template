@@ -1,0 +1,9 @@
+{
+  "topic": "주제 미정",
+  "audience": "주제 정하면 교체",
+  "rss": [],
+  "candidate_limit": 10,
+  "draft_count": 3,
+  "models": ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
+  "prompt_file": "prompts/collect_ko.md"
+}
