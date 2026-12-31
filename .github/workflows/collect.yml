@@ -6,9 +6,9 @@ on:
         description: "수집만 (Gemini 호출 안 함)"
         type: boolean
         default: true
-  # 주제·시간 정하면 아래 cron 주석 해제 (UTC 기준, KST-9시간)
-  # schedule:
-  #   - cron: "30 22 * * *"   # 매일 07:30 KST
+  schedule:
+    - cron: "0 3 * * *"    # 매일 12:00 KST
+    - cron: "0 9 * * *"    # 매일 18:00 KST
 permissions:
   contents: write
   issues: write
