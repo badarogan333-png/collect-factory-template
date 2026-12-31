@@ -1,0 +1,39 @@
+name: collect-factory
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "수집만 (Gemini 호출 안 함)"
+        type: boolean
+        default: true
+  # 주제·시간 정하면 아래 cron 주석 해제 (UTC 기준, KST-9시간)
+  # schedule:
+  #   - cron: "30 22 * * *"   # 매일 07:30 KST
+permissions:
+  contents: write
+  issues: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 수집·각색·Issue 저장
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 fetch_collect.py --dry-run
+          else
+            python3 fetch_collect.py
+          fi
+      - name: drafts 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add drafts/ state/ || true
+          git diff --cached --quiet || git commit -m "collect $(date +%F)"
+          git push || true
