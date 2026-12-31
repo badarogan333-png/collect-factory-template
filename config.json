@@ -9,9 +9,12 @@
     "https://mastodon.social/tags/AI.rss",
     "https://www.aitimes.com/rss/allArticle.xml",
     "https://news.hada.io/rss/news",
-    "https://feeds.feedburner.com/zdkorea"
+    "https://feeds.feedburner.com/zdkorea",
+    "https://news.google.com/rss/search?q=%EC%9D%B8%EA%B3%B5%EC%A7%80%EB%8A%A5%20AI&hl=ko&gl=KR&ceid=KR:ko",
+    "https://news.google.com/rss/search?q=artificial%20intelligence&hl=en-US&gl=US&ceid=US:en",
+    "https://lobste.rs/t/ai.rss"
   ],
-  "candidate_limit": 24,
+  "candidate_limit": 30,
   "draft_count": 5,
   "models": [
     "gemini-3.5-flash-lite",
