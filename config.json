@@ -22,5 +22,10 @@
     "AI",
     "LLM",
     "agent"
+  ],
+  "bluesky_queries": [
+    "AI lang:ko",
+    "AI agent",
+    "LLM"
   ]
 }

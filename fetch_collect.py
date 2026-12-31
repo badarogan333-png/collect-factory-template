@@ -63,6 +63,27 @@ def collect_hn(queries, limit):
                               "date": h.get("created_at", ""), "source": "Hacker News"})
     return items[:limit]
 
+def collect_bluesky(queries, limit):
+    """SNS: Bluesky 공개 API (키·로그인 없음, api.bsky.app 사용)"""
+    import urllib.parse
+    items = []
+    for q in queries:
+        url = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=5&q=" + urllib.parse.quote(q)
+        try:
+            data = json.loads(fetch(url))
+        except Exception as e:
+            print(f"[skip] Bluesky {q}: {e}", file=sys.stderr); continue
+        for post in data.get("posts", []):
+            text = (post.get("record") or {}).get("text", "").strip()
+            handle = (post.get("author") or {}).get("handle", "")
+            rkey = post.get("uri", "").rsplit("/", 1)[-1]
+            if text and handle:
+                items.append({"title": text[:120].replace("\n", " "),
+                              "link": f"https://bsky.app/profile/{handle}/post/{rkey}",
+                              "date": (post.get("record") or {}).get("createdAt", ""),
+                              "source": "Bluesky"})
+    return items[:limit]
+
 def gemini(prompt, models):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -99,7 +120,7 @@ def main():
     ap.add_argument("--no-issue", action="store_true")
     a = ap.parse_args()
     cfg = json.load(open("config.json", encoding="utf-8"))
-    items = collect_rss(cfg["rss"], cfg["candidate_limit"]) + collect_hn(cfg.get("hn_queries", []), 6)
+    items = collect_rss(cfg["rss"], cfg["candidate_limit"]) + collect_hn(cfg.get("hn_queries", []), 6) + collect_bluesky(cfg.get("bluesky_queries", []), 6)
     today = datetime.now(KST).strftime("%Y-%m-%d")
     lines = [f"# [{cfg['topic']}] {today} · 후보 {len(items)}건", ""]
     for i, it in enumerate(items, 1):
