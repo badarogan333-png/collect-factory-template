@@ -5,10 +5,22 @@
     "https://openai.com/news/rss.xml",
     "https://blog.google/technology/ai/rss/",
     "https://huggingface.co/blog/feed.xml",
-    "https://simonwillison.net/atom/everything/"
+    "https://simonwillison.net/atom/everything/",
+    "https://mastodon.social/tags/AI.rss",
+    "https://www.aitimes.com/rss/allArticle.xml",
+    "https://news.hada.io/rss/news",
+    "https://feeds.feedburner.com/zdkorea"
   ],
-  "candidate_limit": 12,
+  "candidate_limit": 24,
   "draft_count": 5,
-  "models": ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
-  "prompt_file": "prompts/collect_ko.md"
+  "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash"
+  ],
+  "prompt_file": "prompts/collect_ko.md",
+  "hn_queries": [
+    "AI",
+    "LLM",
+    "agent"
+  ]
 }

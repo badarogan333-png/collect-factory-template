@@ -46,6 +46,23 @@ def collect_rss(urls, limit):
         i += 1
     return out
 
+def collect_hn(queries, limit):
+    """SNS/커뮤니티: Hacker News Algolia (공개 API, 키 없음)"""
+    import urllib.parse
+    items = []
+    for q in queries:
+        url = "https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=10&query=" + urllib.parse.quote(q)
+        try:
+            data = json.loads(fetch(url))
+        except Exception as e:
+            print(f"[skip] HN {q}: {e}", file=sys.stderr); continue
+        for h in data.get("hits", []):
+            if h.get("title"):
+                items.append({"title": h["title"],
+                              "link": h.get("url") or f"https://news.ycombinator.com/item?id={h['objectID']}",
+                              "date": h.get("created_at", ""), "source": "Hacker News"})
+    return items[:limit]
+
 def gemini(prompt, models):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -82,7 +99,7 @@ def main():
     ap.add_argument("--no-issue", action="store_true")
     a = ap.parse_args()
     cfg = json.load(open("config.json", encoding="utf-8"))
-    items = collect_rss(cfg["rss"], cfg["candidate_limit"])
+    items = collect_rss(cfg["rss"], cfg["candidate_limit"]) + collect_hn(cfg.get("hn_queries", []), 6)
     today = datetime.now(KST).strftime("%Y-%m-%d")
     lines = [f"# [{cfg['topic']}] {today} · 후보 {len(items)}건", ""]
     for i, it in enumerate(items, 1):
