@@ -16,19 +16,35 @@ def fetch(url):
         return r.read()
 
 def collect_rss(urls, limit):
-    items = []
+    per_source = []
     for url in urls:
         try:
             root = ET.fromstring(fetch(url))
         except Exception as e:
             print(f"[skip] {url}: {e}", file=sys.stderr); continue
-        for it in root.iter("item"):
-            get = lambda t: (it.findtext(t) or "").strip()
-            if get("title") and get("link"):
-                items.append({"title": get("title"), "link": get("link"),
-                              "date": get("pubDate"), "source": url})
-            if len(items) >= limit: return items
-    return items
+        items = []
+        entries = list(root.iter("item")) or list(root.iter("{http://www.w3.org/2005/Atom}entry"))
+        for it in entries:
+            def get(t):
+                v = it.findtext(t) or it.findtext("{http://www.w3.org/2005/Atom}" + t) or ""
+                return v.strip()
+            link = get("link")
+            if not link:
+                el = it.find("{http://www.w3.org/2005/Atom}link")
+                link = el.get("href", "") if el is not None else ""
+            if get("title") and link:
+                items.append({"title": get("title"), "link": link,
+                              "date": get("pubDate") or get("updated") or get("published"),
+                              "source": url})
+        per_source.append(items)
+    # 소스별 라운드로빈: 한 소스가 후보를 다 차지하지 않게
+    out, i = [], 0
+    while len(out) < limit and any(i < len(x) for x in per_source):
+        for x in per_source:
+            if i < len(x) and len(out) < limit:
+                out.append(x[i])
+        i += 1
+    return out
 
 def gemini(prompt, models):
     key = os.environ.get("GEMINI_API_KEY")

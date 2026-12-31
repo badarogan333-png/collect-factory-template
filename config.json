@@ -1,9 +1,14 @@
 {
-  "topic": "주제 미정",
-  "audience": "주제 정하면 교체",
-  "rss": [],
-  "candidate_limit": 10,
-  "draft_count": 3,
+  "topic": "AI 소식",
+  "audience": "AI 실전 활용·모델 출시·보안·빅테크 동향을 챙기는 한국 실무자",
+  "rss": [
+    "https://openai.com/news/rss.xml",
+    "https://blog.google/technology/ai/rss/",
+    "https://huggingface.co/blog/feed.xml",
+    "https://simonwillison.net/atom/everything/"
+  ],
+  "candidate_limit": 12,
+  "draft_count": 5,
   "models": ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
   "prompt_file": "prompts/collect_ko.md"
 }
